@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Bayilik, bakiye ve hizmet desteği (Verisunucu.net)
+    url: https://musteri.verisunucu.net/bayi/
+    about: Hesap, bakiye ve hizmet sorunları için Bayi Paneli > Destek Talepleri
+  - name: Verisunucu Bayi Programı
+    url: https://verisunucu.net/bayi-programi
+    about: Bayilik seviyeleri, indirimler ve başvuru
+  - name: CEAjans (geliştirici)
+    url: https://cea.net.tr
+    about: Özel entegrasyon, kurulum desteği ve size özel modül
