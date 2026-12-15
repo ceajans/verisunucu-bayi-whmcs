@@ -1,5 +1,12 @@
 # Sürüm notları — WHMCS Modülü
 
+## 1.4.0 — 2026-12-15
+- Onay bekleyen ya da kurulan siparişin durumu yönetimde ve müşteri alanında görünür.
+- Kurulum bitince IP, ek IP'ler ve kullanıcı adı WHMCS cron'uyla kendiliğinden yazılır (`hooks.php`); hoş geldin e-postası müşteriye o an, dolu bilgilerle gider.
+- Verisunucu'da onaylanmayan siparişte yönetici bilgilendirilir ve hizmet yeniden oluşturulabilir.
+- Yeni sürüm çıkınca hizmet sekmesinde ve Modül Ayarları'nda "Güncelleme geldi" uyarısı.
+- API boş IP dönerse elle girilmiş IP silinmez.
+
 ## 1.3 — 2026-12-12
 - Müşteri alanında DiyoVM sunucu durumu: güç, uptime, CPU, RAM ve disk kullanımı.
 - Oyun ve lifetime hizmetlerinde yönetim paneli bağlantısı.

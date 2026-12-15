@@ -4,7 +4,7 @@
 
 | Paket | Güvenlik düzeltmesi alan sürüm |
 |---|---|
-| WHMCS Modülü | 1.3 |
+| WHMCS Modülü | 1.4.0 |
 | WiseCP Modülü | 0.9.x |
 | PHP SDK / Laravel Paketi | 0.9.x |
 

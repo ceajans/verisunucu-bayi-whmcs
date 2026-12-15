@@ -6,13 +6,16 @@
  * MIT Lisansı ile açık kaynak (LICENSE dosyası ya da https://opensource.org/licenses/MIT).
  */
 /**
- * Verisunucu Bayi — WHMCS sunucu modülü (bayinin kendi WHMCS'i için), sürüm 1.3
+ * Verisunucu Bayi — WHMCS sunucu modülü (bayinin kendi WHMCS'i için), sürüm 1.4.0
  * 1.2 (11.12.2026): API adresi sabit (anahtar başka adrese gitmez), siparişte istek_no ile çift sipariş koruması, yönlendirme izlenmez.
  * 1.3 (12.12.2026): müşteri alanında DiyoVM sunucu durumu (güç, uptime, CPU/RAM/disk), oyun/lifetime paneli bağlantısı,
  *      fiziksel sunucuda "elle kurulum" bilgisi, yönetim hizmet sekmesinde Verisunucu durumu, yapılandırma seçeneği eşlemesi.
+ * 1.4.0 (15.12.2026): onay bekleyen/kurulan sipariş durumu; kurulum bitince IP ve kullanıcı adı kendiliğinden yazılır, hoş geldin e-postası o an gider
+ *      (hooks.php, WHMCS cron'u); reddedilen sipariş yeniden oluşturulabilir; yeni sürüm çıkınca yönetimde "Güncelleme geldi" uyarısı.
  *
  * Kurulum:
- *  1. Bu dosyayı WHMCS'inizde modules/servers/verisunucubayi/verisunucubayi.php olarak kaydedin.
+ *  1. Paketi WHMCS'inizin ana klasörüne açın: modules/servers/verisunucubayi/ içine verisunucubayi.php ve hooks.php gelir.
+ *     1.3'ten yükseltiyorsanız bir ürünün Modül Ayarları'nı bir kez Kaydedin (WHMCS hooks.php'yi o zaman tanır).
  *  2. Kurulum > Ürünler/Hizmetler > Sunucular > Yeni Sunucu: Modül "Verisunucu Bayi", Ana makine adı musteri.verisunucu.net,
  *     Şifre alanına Verisunucu Bayi Paneli'ndeki API anahtarınız (vsb_...). "Bağlantıyı Test Et" bakiyenizi gösterir.
  *     Bayi Paneli'nde IP izin listesine WHMCS sunucunuzun IP'sini eklemeniz önerilir.
@@ -33,7 +36,8 @@ if (!defined('WHMCS')) {
 use WHMCS\Database\Capsule;
 
 const VERISUNUCUBAYI_ALAN = 'Verisunucu Hizmet No';
-const VERISUNUCUBAYI_SURUM = '1.3';
+const VERISUNUCUBAYI_SURUM = '1.4.0';
+const VERISUNUCUBAYI_BEKLEYEN = 'mod_verisunucubayi_bekleyen'; // Verisunucu'da kurulumu bitmemiş hizmetler
 const VERISUNUCUBAYI_ADRES = 'https://musteri.verisunucu.net/modules/addons/vs_bayilik/api.php';
 
 function verisunucubayi_MetaData()
@@ -43,8 +47,9 @@ function verisunucubayi_MetaData()
 
 function verisunucubayi_ConfigOptions()
 {
+    $g = verisunucubayi_guncelleme_metni();
     return [
-        'pid' => ['FriendlyName' => 'Verisunucu ürün no (pid)', 'Type' => 'text', 'Size' => '8', 'Description' => 'Bayi Paneli > API "urunler" listesindeki pid'],
+        'pid' => ['FriendlyName' => 'Verisunucu ürün no (pid)', 'Type' => 'text', 'Size' => '8', 'Description' => 'Bayi Paneli > API "urunler" listesindeki pid' . ($g !== '' ? '<br>' . $g : '')],
         'dongu' => ['FriendlyName' => 'Verisunucu ödeme dönemi', 'Type' => 'dropdown',
             'Options' => ['musteri' => 'Müşterinin dönemi ile aynı', 'monthly' => 'Aylık', 'quarterly' => '3 Aylık', 'semiannually' => '6 Aylık', 'annually' => 'Yıllık',
                 'biennially' => '2 Yıllık', 'triennially' => '3 Yıllık', 'onetime' => 'Tek seferlik'], 'Default' => 'musteri'],
@@ -115,10 +120,72 @@ function verisunucubayi_istek(array $params, $eylem, array $veri = [])
     if (!is_array($r)) {
         $r = ['ok' => false, 'hata' => 'baglanti', 'mesaj' => $hata !== '' ? 'Bağlantı hatası: ' . $hata : 'Beklenmeyen yanıt (HTTP ' . $kod . ').'];
     }
+    if (!empty($r['ok'])) {
+        verisunucubayi_guncelleme_yaz($r['guncelleme'] ?? null);
+    }
     if (function_exists('logModuleCall')) {
         logModuleCall('verisunucubayi', $eylem, array_diff_key($veri, ['anahtar' => 1]), $govde, $r, [$anahtar]);
     }
     return $r;
+}
+
+/** API yanıtındaki "guncelleme" (yeni modül sürümü) saklanır; sürüm güncellenince API göndermez ve uyarı kalkar */
+function verisunucubayi_guncelleme_yaz($g)
+{
+    try {
+        $yeni = is_array($g) && preg_match('/^\d+\.\d+\.\d+$/', (string) ($g['surum'] ?? '')) ? (string) $g['surum'] : '';
+        if ((string) \WHMCS\Config\Setting::getValue('VerisunucuBayiGuncelleme') !== $yeni) {
+            \WHMCS\Config\Setting::setValue('VerisunucuBayiGuncelleme', $yeni);
+        }
+    } catch (\Throwable $e) {
+    }
+}
+
+/** Yönetimde "Güncelleme geldi" satırı (yeni sürüm yoksa boş) */
+function verisunucubayi_guncelleme_metni()
+{
+    try {
+        $s = (string) \WHMCS\Config\Setting::getValue('VerisunucuBayiGuncelleme');
+    } catch (\Throwable $e) {
+        $s = '';
+    }
+    if (!preg_match('/^\d+\.\d+\.\d+$/', $s) || version_compare($s, VERISUNUCUBAYI_SURUM, '<=')) {
+        return '';
+    }
+    return '<strong style="color:#b45309">Güncelleme geldi: Verisunucu Bayi modülü ' . $s . '</strong> (kurulu ' . VERISUNUCUBAYI_SURUM . ') '
+        . '<a href="https://github.com/ceajans/verisunucu-bayi-whmcs/releases" target="_blank" rel="noopener">İndir ve sürüm notları</a>';
+}
+
+/** Kurulumu bitmemiş hizmet listesi: $ekle true ekler, false siler, null yalnız sorar. Tablo ilk kayıtta oluşur. */
+function verisunucubayi_bekleyen($sid, $ekle = null)
+{
+    $sid = (int) $sid;
+    try {
+        if ($ekle === true && !Capsule::schema()->hasTable(VERISUNUCUBAYI_BEKLEYEN)) {
+            Capsule::schema()->create(VERISUNUCUBAYI_BEKLEYEN, function ($t) {
+                $t->integer('hizmet_id')->primary();
+                $t->dateTime('olusturma')->nullable();
+                $t->dateTime('son_deneme')->nullable();
+            });
+        }
+        $q = Capsule::table(VERISUNUCUBAYI_BEKLEYEN)->where('hizmet_id', $sid);
+        $var = $q->exists();
+        if ($ekle === true && !$var) {
+            Capsule::table(VERISUNUCUBAYI_BEKLEYEN)->insert(['hizmet_id' => $sid, 'olusturma' => date('Y-m-d H:i:s'), 'son_deneme' => null]);
+        } elseif ($ekle === false && $var) {
+            Capsule::table(VERISUNUCUBAYI_BEKLEYEN)->where('hizmet_id', $sid)->delete();
+        }
+        return $var;
+    } catch (\Throwable $e) {
+        return false; // tablo henüz yok
+    }
+}
+
+/** Ürünün hoş geldin e-postası şablonunun adı ('' = yok) */
+function verisunucubayi_hosgeldin_sablonu($sid)
+{
+    $id = (int) Capsule::table('tblhosting as h')->join('tblproducts as p', 'p.id', '=', 'h.packageid')->where('h.id', (int) $sid)->value('p.welcomeemail');
+    return $id > 0 ? (string) Capsule::table('tblemailtemplates')->where('id', $id)->value('name') : '';
 }
 
 function verisunucubayi_hizmet_no(array $params)
@@ -182,6 +249,14 @@ function verisunucubayi_CreateAccount(array $params)
         if (isset($params['model']->serviceProperties)) {
             $params['model']->serviceProperties->save([VERISUNUCUBAYI_ALAN => (string) (int) ($r['hizmet_id'] ?? 0)]);
         }
+        // Kurulum bitmediyse (onay ya da elle kurulum) cron bitince eşitler ve hoş geldin e-postasını o zaman gönderir; bittiyse IP hemen yazılır
+        $sid = (int) ($params['serviceid'] ?? 0);
+        $h = verisunucubayi_istek($params, 'hizmet', ['hizmet_id' => (int) ($r['hizmet_id'] ?? 0)]);
+        if (!empty($h['ok']) && (string) ($h['hizmet']['durum'] ?? '') === 'Active') {
+            verisunucubayi_hizmet_yaz($sid, $h['hizmet']);
+        } else {
+            verisunucubayi_bekleyen($sid, true);
+        }
         return 'success';
     } catch (\Throwable $e) {
         return $e->getMessage();
@@ -227,12 +302,40 @@ function verisunucubayi_esitle(array $params)
         return verisunucubayi_hata($r);
     }
     $h = $r['hizmet'];
-    $veri = ['dedicatedip' => (string) ($h['ip'] ?? ''), 'assignedips' => implode("\n", (array) ($h['ek_ipler'] ?? []))];
-    if (!empty($h['kullanici'])) {
-        $veri['username'] = (string) $h['kullanici'];
+    $sid = (int) $params['serviceid'];
+    $durum = (string) ($h['durum'] ?? '');
+    verisunucubayi_hizmet_yaz($sid, $h);
+    if (!verisunucubayi_bekleyen($sid)) {
+        return 'success';
     }
-    Capsule::table('tblhosting')->where('id', (int) $params['serviceid'])->update($veri);
+    if (in_array($durum, ['Active', 'Suspended'], true)) {
+        // Önce listeden çıkar: hooks.php bekleyen hizmetin hoş geldin e-postasını durdurur
+        verisunucubayi_bekleyen($sid, false);
+        $sablon = $durum === 'Active' ? verisunucubayi_hosgeldin_sablonu($sid) : '';
+        if ($sablon !== '') {
+            localAPI('SendEmail', ['messagename' => $sablon, 'id' => $sid]);
+        }
+        logActivity('Verisunucu Bayi: hizmet #' . $sid . ' kuruldu, bilgiler yazıldı.');
+    } elseif (in_array((string) ($h['kurulum_durumu'] ?? ''), ['reddedildi', 'iptal'], true) || in_array($durum, ['Cancelled', 'Terminated', 'Fraud'], true)) {
+        // Sipariş reddedildi (tutar bayi bakiyesine iade edilir): hizmet no silinir ki "Oluştur" yeniden denenebilsin
+        verisunucubayi_bekleyen($sid, false);
+        if (isset($params['model']->serviceProperties)) {
+            $params['model']->serviceProperties->save([VERISUNUCUBAYI_ALAN => '']);
+        }
+        $mesaj = 'Verisunucu Bayi: hizmet #' . $sid . ' için Verisunucu siparişi onaylanmadı ya da iptal edildi; tutar bayi bakiyenize iade edilir. Hizmeti yeniden oluşturabilir ya da iptal edebilirsiniz.';
+        logActivity($mesaj);
+        localAPI('SendAdminEmail', ['type' => 'system', 'customsubject' => 'Verisunucu siparişi onaylanmadı: hizmet #' . $sid, 'custommessage' => '<p>' . $mesaj . '</p>']);
+    }
     return 'success';
+}
+
+/** Verisunucu'dan gelen IP ve kullanıcı adını yazar (boş değer elle girilmiş bilgiyi silmez) */
+function verisunucubayi_hizmet_yaz($sid, array $h)
+{
+    $veri = array_filter(['dedicatedip' => (string) ($h['ip'] ?? ''), 'assignedips' => implode("\n", (array) ($h['ek_ipler'] ?? [])), 'username' => (string) ($h['kullanici'] ?? '')], 'strlen');
+    if ($veri) {
+        Capsule::table('tblhosting')->where('id', (int) $sid)->update($veri);
+    }
 }
 
 function verisunucubayi_vm_baslat(array $params)
@@ -295,8 +398,10 @@ function verisunucubayi_ozet(array $params, array $h, $yonetim)
     };
     $durum = (string) ($h['durum'] ?? '');
     $o = $satir('Durum', $e($durumlar[$durum] ?? $durum));
-    if ($durum === 'Pending' && ($h['kurulum'] ?? '') === 'elle') {
-        $o .= $satir('Kurulum', 'Sunucunuz ekibimizce hazırlanıyor; tamamlanınca IP ve erişim bilgileri burada görünür.');
+    if ($durum === 'Pending') {
+        $kd = (string) ($h['kurulum_durumu'] ?? '');
+        $yonetimMetni = ['onay_bekliyor' => 'Verisunucu onayı bekleniyor; onaylanınca otomatik kurulur.', 'gecikti' => 'Kurulum gecikti; Verisunucu ekibi ilgileniyor.', 'elle_kurulum' => 'Verisunucu ekibi elle kuruyor.'];
+        $o .= $satir('Kurulum', $yonetim && isset($yonetimMetni[$kd]) ? $yonetimMetni[$kd] : 'Hizmetiniz hazırlanıyor; tamamlanınca IP ve erişim bilgileri burada görünür.');
     }
     $o .= (string) ($h['ip'] ?? '') !== '' ? $satir('IP adresi', $e($h['ip'])) : '';
     $o .= !empty($h['ek_ipler']) ? $satir('Ek IP\'ler', $e(implode(', ', (array) $h['ek_ipler']))) : '';
@@ -343,8 +448,10 @@ function verisunucubayi_AdminServicesTabFields(array $params)
             return ['Verisunucu' => 'Henüz oluşturulmadı (Modül Komutları > Oluştur).'];
         }
         $r = verisunucubayi_istek($params, 'hizmet', ['hizmet_id' => $no]);
-        return ['Verisunucu' => !empty($r['ok']) ? verisunucubayi_ozet($params, $r['hizmet'], true)
+        $o = ['Verisunucu' => !empty($r['ok']) ? verisunucubayi_ozet($params, $r['hizmet'], true)
             : htmlspecialchars('Bilgi alınamadı: ' . verisunucubayi_hata($r), ENT_QUOTES, 'UTF-8')];
+        $g = verisunucubayi_guncelleme_metni();
+        return $g !== '' ? $o + ['Verisunucu modülü' => $g] : $o;
     } catch (\Throwable $e) {
         return ['Verisunucu' => htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8')];
     }

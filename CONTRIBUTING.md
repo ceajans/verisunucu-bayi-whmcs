@@ -3,7 +3,7 @@
 Hata bildirimi, öneri ve pull request'ler memnuniyetle karşılanır: [Issues](https://github.com/ceajans/verisunucu-bayi-whmcs/issues) · [Pull requests](https://github.com/ceajans/verisunucu-bayi-whmcs/pulls)
 
 ## Hata bildirirken
-- Paket ve sürüm (ör. WHMCS Modülü 1.3), platform sürümü (WHMCS 8.10, WiseCP 5.0, Laravel 11 …) ve PHP sürümü.
+- Paket ve sürüm (ör. WHMCS Modülü 1.4.0), platform sürümü (WHMCS 8.10, WiseCP 5.0, Laravel 11 …) ve PHP sürümü.
 - API yanıtındaki `hata` kodu ve `mesaj` alanı.
 - **API anahtarı, webhook imza anahtarı, müşteri adı/e-postası ya da IP'si paylaşmayın.**
 

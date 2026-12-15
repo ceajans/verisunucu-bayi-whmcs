@@ -1,7 +1,7 @@
 # Verisunucu Bayi — WHMCS Modülü
 
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-1d4ed8)](LICENSE)
-![Sürüm 1.3](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.3-334155)
+![Sürüm 1.4.0](https://img.shields.io/badge/s%C3%BCr%C3%BCm-1.4.0-334155)
 ![Durum: Beta](https://img.shields.io/badge/durum-beta-f59e0b)
 ![WHMCS 8](https://img.shields.io/badge/WHMCS-8.x-334155)
 ![PHP 7.4+](https://img.shields.io/badge/PHP-7.4%2B-334155)
@@ -31,12 +31,22 @@ server status in the client area and configurable options. Developed by [CEAjans
 - Aktif bayilik, bakiye ve API anahtarı (Bayi Paneli > API & Erişim)
 
 ## Kurulum
-1. `modules/servers/verisunucubayi/verisunucubayi.php` dosyasını WHMCS kökünüzde aynı yola kopyalayın.
+1. [Son sürümün](https://github.com/ceajans/verisunucu-bayi-whmcs/releases) zip dosyasını WHMCS kökünüze açın; `modules/servers/verisunucubayi/` içine
+   `verisunucubayi.php` ve `hooks.php` gelir.
 2. Bayi Paneli > API & Erişim'de anahtar oluşturun; IP izin listesine WHMCS sunucunuzun IP'sini ekleyin.
 3. Sistem Ayarları > Sunucular > **Yeni Sunucu**: modül **Verisunucu Bayi**, ana makine `musteri.verisunucu.net`,
    **Şifre** alanına API anahtarınız. "Bağlantıyı Test Et" bakiyenizi denetler.
 4. Ürün > **Modül Ayarları**: Verisunucu ürün numarası (pid) ve ödeme dönemi ("Müşterinin dönemi" WHMCS dönemini kullanır).
 5. Kendi hesabınızda test siparişi verin; hizmet Bayi Paneli > Hizmetler'de görünmeli.
+
+## Güncelleme
+Yeni sürüm çıkınca hizmet sekmesinde ve Modül Ayarları'nda **Güncelleme geldi** uyarısı görünür. Zip'i WHMCS kökünüze açıp dosyaların üzerine
+yazın; ayarlarınız ve hizmetleriniz değişmez. 1.3'ten yükseltiyorsanız bir ürünün **Modül Ayarları**'nı bir kez kaydedin (WHMCS `hooks.php`'yi o zaman tanır).
+
+## Kurulum süresi ve hoş geldin e-postası
+Sipariş Verisunucu'da onay bekleyebilir ya da (fiziksel sunucuda) elle kurulabilir. Bu sürede hizmet sekmesinde durum görünür ve müşterinize boş bilgili
+hoş geldin e-postası gitmez. Kurulum bitince WHMCS cron'u IP ve kullanıcı adını yazar, e-posta o an gider. Sipariş onaylanmazsa tutar bayi bakiyenize iade
+edilir, size bildirim gelir ve **Oluştur** yeniden denenebilir.
 
 ## Yapılandırma seçenekleri (işletim sistemi, ek IP …)
 Seçenek ve alt seçenek numaraları API `secenekler` eyleminde ya da Bayi Paneli > Sipariş Ver'de görünür.
@@ -71,7 +81,8 @@ Fiyatları kendi kârınıza göre WHMCS'te belirleyin; Verisunucu tarafında ba
 - **"Anahtar geçersiz"**: Sunucu kaydındaki Şifre alanını kontrol edin; anahtar Bayi Paneli'nde iptal edilmiş olabilir.
 - **"İstek IP'si izin listesinde değil"**: WHMCS sunucunuzun çıkış IP'sini API & Erişim'de izin listesine ekleyin.
 - **"Bakiye yetersiz"**: Bayi Paneli > Bakiye Yükle. Sipariş oluşmaz, WHMCS modül kuyruğunda yeniden deneyebilirsiniz.
-- **Fiziksel sunucu "Kuruluyor" kalıyor**: Fiziksel sunucular ekibimizce elle hazırlanır; bitince "Bilgileri eşitle" ile IP gelir.
+- **Hizmet "Kuruluyor" kalıyor**: Sipariş onay bekliyor ya da elle kuruluyor olabilir; bitince WHMCS cron'u bilgileri yazar. Beklemeden almak için "Bilgileri eşitle".
+- **Bilgiler kendiliğinden gelmiyor**: WHMCS cron'unuzun çalıştığını denetleyin ve ürünün Modül Ayarları'nı bir kez kaydedin (`hooks.php`).
 
 ---
 
@@ -82,10 +93,10 @@ Kit beş ayrı depodan oluşur; ihtiyacınız olanı kurun:
 | Depo | Ne için | Sürüm |
 |---|---|---|
 | [verisunucu-bayi-entegrasyon](https://github.com/ceajans/verisunucu-bayi-entegrasyon) | Başlangıç noktası: API belgeleri, webhook, uptime izleme | — |
-| [verisunucu-bayi-whmcs](https://github.com/ceajans/verisunucu-bayi-whmcs) | WHMCS sunucu modülü | 1.3 |
-| [verisunucu-bayi-wisecp](https://github.com/ceajans/verisunucu-bayi-wisecp) | WiseCP 3.x / 5.0 sunucu modülü | 0.9.0 |
-| [verisunucu-bayi-php](https://github.com/ceajans/verisunucu-bayi-php) | Bağımlılıksız PHP SDK | 0.9.1 |
-| [verisunucu-bayi-laravel](https://github.com/ceajans/verisunucu-bayi-laravel) | Laravel 8–12 paketi | 0.9.1 |
+| [verisunucu-bayi-whmcs](https://github.com/ceajans/verisunucu-bayi-whmcs) | WHMCS sunucu modülü | 1.4.0 |
+| [verisunucu-bayi-wisecp](https://github.com/ceajans/verisunucu-bayi-wisecp) | WiseCP 3.x / 5.0 sunucu modülü | 0.9.1 |
+| [verisunucu-bayi-php](https://github.com/ceajans/verisunucu-bayi-php) | Bağımlılıksız PHP SDK | 0.9.2 |
+| [verisunucu-bayi-laravel](https://github.com/ceajans/verisunucu-bayi-laravel) | Laravel 8–12 paketi | 0.9.2 |
 
 ## Verisunucu.net hakkında
 

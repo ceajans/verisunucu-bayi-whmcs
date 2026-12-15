@@ -4,7 +4,7 @@ about: Modül ya da SDK beklendiği gibi çalışmıyor
 labels: hata
 ---
 
-**Paket ve sürüm** (ör. WHMCS Modülü 1.3, PHP SDK 0.9.1):
+**Paket ve sürüm** (ör. WHMCS Modülü 1.4.0, PHP SDK 0.9.2):
 
 **Platform ve PHP sürümü** (ör. WHMCS 8.10, PHP 8.1):
 
